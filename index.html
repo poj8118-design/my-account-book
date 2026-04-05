@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>달마미소 가계부 v3.0</title>
+    <script src="https://unpkg.com/react@18/umd/react.development.js"></script>
+    <script src="https://unpkg.com/react-dom@18/umd/react-dom.development.js"></script>
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-database-compat.js"></script>
+    <style>
+        body { margin: 0; background-color: #1a1c20; color: #e0e0e0; font-family: sans-serif; -webkit-tap-highlight-color: transparent; }
+        .container { max-width: 500px; margin: 0 auto; padding: 20px; }
+        .bank-card { background: #fff; color: #333; padding: 10px; border-radius: 10px; text-align: center; margin-bottom: 10px; box-shadow: 0 2px 4px rgba(0,0,0,0.2); }
+        .input-box { width: 100%; padding: 12px; margin-bottom: 10px; border-radius: 8px; border: none; box-sizing: border-box; font-size: 16px; }
+        .btn { width: 100%; padding: 15px; background: #f39c12; color: white; border: none; border-radius: 8px; font-weight: bold; font-size: 16px; cursor: pointer; }
+        .list-item { display: flex; justify-content: space-between; padding: 10px; border-bottom: 1px solid #333; font-size: 14px; }
+    </style>
+</head>
+<body>
+    <div id="root"></div>
+    <script type="text/babel">
+        const firebaseConfig = {
+            apiKey: "AIzaSyAaeIWCMD7_kgFHu8vS_2Vkms1qN0t0kuA",
+            authDomain: "dalmamiso-account.firebaseapp.com",
+            projectId: "dalmamiso-account",
+            databaseURL: "https://dalmamiso-account-default-rtdb.firebaseio.com"
+        };
+        firebase.initializeApp(firebaseConfig);
+        const db = firebase.database();
+        const { useState, useEffect } = React;
+
+        const App = () => {
+            const [accounts, setAccounts] = useState({ '국민은행': 0, '농협': 0, '신한은행': 0, '신협': 0, '우체국': 0, '현금': 0 });
+            const [items, setItems] = useState([]);
+            const [formData, setFormData] = useState({ type: '지출', account: '국민은행', memo: '', amount: '' });
+
+            useEffect(() => {
+                db.ref('accounts').on('value', s => s.exists() && setAccounts(s.val()));
+                db.ref('items').limitToLast(15).on('value', s => {
+                    if(s.exists()) setItems(Object.values(s.val()).reverse());
+                });
+            }, []);
+
+            const save = () => {
+                const amt = parseInt(formData.amount);
+                if(!amt || !formData.memo) return alert('내용과 금액을 입력해주세요!');
+                const newBal = formData.type === '수입' ? accounts[formData.account] + amt : accounts[formData.account] - amt;
+                db.ref('accounts').update({ [formData.account]: newBal });
+                db.ref('items').push({ ...formData, amount: amt, date: new Date().toLocaleString() });
+                setFormData({ ...formData, memo: '', amount: '' });
+                alert('성공적으로 저장되었습니다!');
+            };
+
+            return (
+                <div className="container">
+                    <h2 style={{color: '#f39c12', textAlign: 'center'}}>달마미소 가계부 v3.0</h2>
+                    <div style={{display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px'}}>
+                        {Object.entries(accounts).map(([n, b]) => (
+                            <div key={n} className="bank-card">
+                                <div style={{fontSize: '11px', color: '#666'}}>{n}</div>
+                                <div style={{fontWeight: 'bold', fontSize: '13px'}}>{b.toLocaleString()}원</div>
+                            </div>
+                        ))}
+                    </div>
+                    <div style={{marginTop: '20px', background: '#2c2f36', padding: '15px', borderRadius: '15px'}}>
+                        <select className="input-box" value={formData.type} onChange={e=>setFormData({...formData, type:e.target.value})}><option>지출</option><option>수입</option></select>
+                        <select className="input-box" value={formData.account} onChange={e=>setFormData({...formData, account:e.target.value})}>{Object.keys(accounts).map(a=><option key={a}>{a}</option>)}</select>
+                        <input className="input-box" placeholder="내용 입력" value={formData.memo} onChange={e=>setFormData({...formData, memo:e.target.value})} />
+                        <input className="input-box" type="number" placeholder="금액 입력" value={formData.amount} onChange={e=>setFormData({...formData, amount:e.target.value})} />
+                        <button className="btn" onClick={save}>저장하기</button>
+                    </div>
+                </div>
+            );
+        };
+        ReactDOM.createRoot(document.getElementById('root')).render(<App />);
+    </script>
+</body>
+</html>
